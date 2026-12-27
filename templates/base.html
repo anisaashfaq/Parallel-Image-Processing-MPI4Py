@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Parallel Image Processing · MPI4Py{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+      </div>
+      <div>
+        <h1>Parallel Image Processing</h1>
+        <p>Python · MPI4Py · Scatterv / Gatherv</p>
+      </div>
+    </a>
+
+    <nav class="topnav" aria-label="Main navigation">
+      <a href="{{ url_for('index') }}" class="{{ 'on' if page == 'lab' else '' }}">Lab</a>
+      <a href="{{ url_for('guide') }}" class="{{ 'on' if page == 'guide' else '' }}">Guide</a>
+      <a href="{{ url_for('how_it_works') }}" class="{{ 'on' if page == 'how' else '' }}">How It Works</a>
+    </nav>
+
+    <div class="pills">
+      <span class="pill"><i class="dot"></i><span id="cores">– cores</span></span>
+      <span class="pill" id="mpiPill"><i class="dot"></i>MPI</span>
+    </div>
+  </header>
+
+  {% block content %}{% endblock %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

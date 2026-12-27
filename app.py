@@ -52,7 +52,19 @@ def save_upload(img, img_id=None):
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", page="lab")
+
+
+@app.get("/guide")
+def guide():
+    sample_dir = os.path.join(HERE, "sample_images")
+    samples = sorted(f for f in os.listdir(sample_dir) if f.lower().endswith((".jpg", ".jpeg", ".png"))) if os.path.isdir(sample_dir) else []
+    return render_template("guide.html", page="guide", samples=samples)
+
+
+@app.get("/how-it-works")
+def how_it_works():
+    return render_template("how_it_works.html", page="how")
 
 
 @app.get("/api/info")

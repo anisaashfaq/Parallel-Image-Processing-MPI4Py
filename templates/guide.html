@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}Guide · Parallel Image Processing{% endblock %}
+
+{% block content %}
+<main class="docs">
+  <section class="hero">
+    <span class="eyebrow">Page 1 of 2 · Usage &amp; Benchmark Guide</span>
+    <h2>Step-by-step Guide to Using the Lab &amp; CLI</h2>
+    <p>
+      Learn how to run filters sequentially and in parallel with MPI4Py using either the interactive web interface
+      or the command-line scripts, compare outputs, and reproduce full benchmarks across 1, 2, 4, and 8 processes.
+    </p>
+    <div class="hero-actions">
+      <a class="btn primary" href="{{ url_for('index') }}">Open the Lab</a>
+      <a class="btn ghost" href="{{ url_for('how_it_works') }}">Next: How It Works &rarr;</a>
+    </div>
+  </section>
+
+  <nav class="toc" aria-label="On this page">
+    <a href="#setup">1. Setup</a>
+    <a href="#web-walkthrough">2. Web UI Walkthrough</a>
+    <a href="#cli-builder">3. Interactive CLI Builder</a>
+    <a href="#benchmark-workflow">4. Benchmark Workflow</a>
+    <a href="#project-map">5. Project Files</a>
+    <a href="#troubleshooting">6. Troubleshooting</a>
+  </nav>
+
+  <!-- 1. Setup -->
+  <section class="doc-section" id="setup">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <div>
+        <h3>Environment Setup &amp; Quick Start</h3>
+        <p>Install dependencies from <code>requirements.txt</code> and launch the Flask server.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>Install Dependencies</h4>
+        <p class="muted">Requires Python with MPI runtime support (bundled via <code>impi-rt</code> on Windows/conda).</p>
+        <div class="codebox">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>pip install -r requirements.txt</code></pre>
+        </div>
+        <ul class="pill-list">
+          <li><code>mpi4py</code></li>
+          <li><code>impi-rt</code></li>
+          <li><code>numpy</code></li>
+          <li><code>pillow</code></li>
+          <li><code>matplotlib</code></li>
+          <li><code>flask</code></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h4>Start the Web App</h4>
+        <p class="muted">The server creates <code>web_data/</code> automatically and listens on port <code>5000</code>.</p>
+        <div class="codebox">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>python app.py
+# Open http://127.0.0.1:5000</code></pre>
+        </div>
+        <p class="tip">
+          Check the top-right status pills: you should see your CPU thread count and a green <b>MPI ready</b> indicator.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Web UI Walkthrough -->
+  <section class="doc-section" id="web-walkthrough">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <div>
+        <h3>Web Interface Walkthrough</h3>
+        <p>Every control in the <a class="inline-link" href="{{ url_for('index') }}">Lab</a> maps directly to backend API calls and MPI4Py execution parameters.</p>
+      </div>
+    </div>
+
+    <div class="step-grid">
+      <article class="card step-card">
+        <span class="step-badge">Step 1</span>
+        <h4>Choose an Image</h4>
+        <p>Drag and drop any image into the upload zone, click to browse, or press <b>Use sample</b> to load <code>badshahi_mosque.jpg</code>. Uploads are converted to RGB PNG and saved under <code>web_data/&lt;id&gt;/original.png</code>.</p>
+      </article>
+
+      <article class="card step-card">
+        <span class="step-badge">Step 2</span>
+        <h4>Select Working Size</h4>
+        <p>Resize before processing to observe how problem size affects parallel speedup:</p>
+        <ul class="compact">
+          <li><b>Small</b> &mdash; max width <code>800 px</code> (fast, overhead-heavy)</li>
+          <li><b>Medium</b> &mdash; max width <code>1600 px</code> (balanced default)</li>
+          <li><b>Original</b> &mdash; full resolution (best parallel scaling)</li>
+        </ul>
+      </article>
+
+      <article class="card step-card">
+        <span class="step-badge">Step 3</span>
+        <h4>Pick a Filter &amp; Amount</h4>
+        <p>Choose one of <code>grayscale</code>, <code>brightness</code>, <code>blur</code>, <code>sharpen</code>, or <code>edge</code>. Selecting <b>Brightness</b> reveals a slider from <code>-100</code> to <code>+100</code> (default <code>+50</code>).</p>
+      </article>
+
+      <article class="card step-card">
+        <span class="step-badge">Step 4</span>
+        <h4>Pick Process Count</h4>
+        <p>Select <b>1, 2, 4, or 8</b> MPI ranks. This is passed to <code>mpiexec -n &lt;procs&gt;</code> inside <code>runner.py</code>. For the best speedup, keep processes &le; your physical CPU cores.</p>
+      </article>
+
+      <article class="card step-card">
+        <span class="step-badge">Step 5</span>
+        <h4>Click Run or Benchmark</h4>
+        <p><b>Run</b> executes <code>sequential.py</code> (cached in memory for repeat comparisons), then <code>parallel.py</code> for your chosen rank count. <b>Benchmark 1 &middot; 2 &middot; 4 &middot; 8</b> sweeps all four process counts and plots the results.</p>
+      </article>
+
+      <article class="card step-card">
+        <span class="step-badge">Step 6</span>
+        <h4>Inspect Results &amp; Verify</h4>
+        <p>Drag the Before/After divider to compare pixels visually. Confirm the green <b>&check; Identical to sequential</b> badge (<code>np.array_equal</code>) to verify zero boundary or halo bugs.</p>
+      </article>
+    </div>
+
+    <div class="callout info">
+      <b>Tip on Sequential Caching:</b> <code>app.py</code> stores sequential runtimes in <code>seq_cache</code> keyed by <code>(img_id, size, filter, amount)</code>. When you switch process counts (e.g., 2 &rarr; 4 &rarr; 8) on the same image and filter, the sequential baseline is reused immediately so comparisons stay fast and consistent.
+    </div>
+  </section>
+
+  <!-- 3. Interactive CLI Builder -->
+  <section class="doc-section" id="cli-builder">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <div>
+        <h3>Interactive CLI Command Builder</h3>
+        <p>Configure your parameters below to generate ready-to-run commands for <code>sequential.py</code>, <code>parallel.py</code>, and <code>benchmark.py</code>.</p>
+      </div>
+    </div>
+
+    <div class="card builder-card">
+      <div class="builder-controls">
+        <label class="field">
+          <span>Sample Image</span>
+          <select id="cliImage">
+            {% for s in samples %}
+              <option value="sample_images/{{ s }}" {{ 'selected' if s == 'badshahi_mosque.jpg' else '' }}>{{ s }}</option>
+            {% else %}
+              <option value="sample_images/badshahi_mosque.jpg">badshahi_mosque.jpg</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Filter</span>
+          <select id="cliFilter">
+            <option value="grayscale">grayscale (no halo, 1 ch)</option>
+            <option value="brightness">brightness (no halo, 3 ch)</option>
+            <option value="blur" selected>blur (halo, 3 ch)</option>
+            <option value="sharpen">sharpen (halo, 3 ch)</option>
+            <option value="edge">edge (halo, 1 ch)</option>
+          </select>
+        </label>
+
+        <label class="field" id="cliAmountWrap" hidden>
+          <span>Brightness Amount (<b id="cliAmountLabel">+50</b>)</span>
+          <input type="range" id="cliAmount" min="-100" max="100" value="50">
+        </label>
+
+        <label class="field">
+          <span>MPI Processes (<code>-n</code>)</span>
+          <select id="cliProcs">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Benchmark Repeats</span>
+          <select id="cliRepeats">
+            <option value="1" selected>1 (quick)</option>
+            <option value="3">3 (averaged)</option>
+            <option value="5">5 (publication quality)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="builder-outputs">
+        <div class="code-group">
+          <div class="code-label">Sequential baseline</div>
+          <div class="codebox">
+            <button class="copy-btn" type="button">Copy</button>
+            <pre><code id="cmdSeq">python sequential.py sample_images/badshahi_mosque.jpg --filter blur</code></pre>
+          </div>
+        </div>
+
+        <div class="code-group">
+          <div class="code-label">Parallel MPI run</div>
+          <div class="codebox">
+            <button class="copy-btn" type="button">Copy</button>
+            <pre><code id="cmdPar">mpiexec -n 4 python parallel.py sample_images/badshahi_mosque.jpg --filter blur</code></pre>
+          </div>
+        </div>
+
+        <div class="code-group">
+          <div class="code-label">Automated benchmark + Matplotlib charts</div>
+          <div class="codebox">
+            <button class="copy-btn" type="button">Copy</button>
+            <pre><code id="cmdBench">python benchmark.py sample_images/badshahi_mosque.jpg --filter blur --procs 1 2 4 8 --repeats 1</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Benchmark Workflow -->
+  <section class="doc-section" id="benchmark-workflow">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <div>
+        <h3>Benchmark Output &amp; Recommended Experiment</h3>
+        <p>How to run a fair, repeatable performance comparison between sequential and parallel code.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>What <code>benchmark.py</code> Generates</h4>
+        <p class="muted">Running the script writes all artifacts into <code>results/&lt;filter&gt;/</code> and <code>output/</code>:</p>
+        <ul class="file-list">
+          <li><code>results.csv</code> &mdash; timing, speedup, efficiency, and per-phase breakdown</li>
+          <li><code>chart_time.png</code> &mdash; execution time vs. sequential baseline line</li>
+          <li><code>chart_speedup.png</code> &mdash; actual speedup vs. ideal linear speedup</li>
+          <li><code>chart_efficiency.png</code> &mdash; efficiency percentage per process count</li>
+          <li><code>chart_breakdown.png</code> &mdash; stacked bar of Scatter, Halo, Compute, Gather</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h4>Tips for Clean Measurements</h4>
+        <ul class="compact-lg">
+          <li><b>Use <code>--repeats 3</code> or higher</b> to smooth out OS scheduling and CPU frequency jitter.</li>
+          <li><b>Test multiple image sizes</b> &mdash; small images highlight MPI launch/transfer overhead, while large images reveal true compute scaling.</li>
+          <li><b>Compare point vs. stencil filters</b> &mdash; e.g., <code>grayscale</code> (no halo) vs. <code>blur</code> or <code>edge</code> (requires halo row exchange).</li>
+          <li><b>Check the correctness line</b> &mdash; <code>benchmark.py</code> automatically prints <code>Parallel output identical to sequential: True</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <h4>Web API Endpoints (used by the Lab UI)</h4>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Method &amp; Route</th><th>Purpose</th><th>Key Output</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api/info</code></td><td>Checks CPU threads and whether <code>mpiexec</code> is available</td><td><code>cores</code>, <code>mpi</code>, <code>filters</code></td></tr>
+            <tr><td><code>POST /api/upload</code></td><td>Saves an uploaded image as RGB <code>original.png</code></td><td><code>id</code>, <code>width</code>, <code>height</code>, <code>url</code></td></tr>
+            <tr><td><code>POST /api/sample</code></td><td>Loads <code>sample_images/badshahi_mosque.jpg</code></td><td><code>id: "sample"</code>, dimensions, URL</td></tr>
+            <tr><td><code>POST /api/sequential</code></td><td>Runs <code>sequential.py</code> (or reads <code>seq_cache</code>)</td><td><code>time</code>, <code>input_url</code>, <code>url</code></td></tr>
+            <tr><td><code>POST /api/parallel</code></td><td>Runs <code>mpiexec -n P parallel.py</code> &amp; checks equality</td><td><code>total</code>, <code>scatter</code>, <code>halo</code>, <code>compute</code>, <code>gather</code>, <code>identical</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Project Map -->
+  <section class="doc-section" id="project-map">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <div>
+        <h3>Project File Map</h3>
+        <p>Where each piece of the backend, MPI engine, CLI tooling, and web UI lives.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>File</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>app.py</code></td><td>Flask web server, routes, image resizing (<code>800</code> / <code>1600</code> / full), sequential cache, API endpoints.</td></tr>
+            <tr><td><code>parallel.py</code></td><td>MPI4Py worker script: <code>Bcast</code>, <code>Scatterv</code>, halo <code>Sendrecv</code>, local compute, <code>Gatherv</code>, timing.</td></tr>
+            <tr><td><code>sequential.py</code></td><td>Single-process baseline using <code>add_edge_halo</code> and <code>time.perf_counter()</code>.</td></tr>
+            <tr><td><code>filters.py</code></td><td>Pure-Python + NumPy implementations of <code>grayscale</code>, <code>brightness</code>, <code>blur</code>, <code>sharpen</code>, <code>edge</code>.</td></tr>
+            <tr><td><code>runner.py</code></td><td>Subprocess helper that locates <code>mpiexec</code> and parses <code>RESULT,...</code> lines from stdout.</td></tr>
+            <tr><td><code>benchmark.py</code></td><td>Sweeps process counts, verifies equality, saves <code>results.csv</code> and 4 Matplotlib PNG charts.</td></tr>
+            <tr><td><code>compare.py</code></td><td>Creates side-by-side Before/After JPEGs for CLI runs (unless <code>--no-compare</code> is passed).</td></tr>
+            <tr><td><code>templates/</code> &amp; <code>static/</code></td><td>HTML templates, dark-theme CSS, Lab JS (<code>app.js</code>), and interactive guide widgets (<code>guide.js</code>).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Troubleshooting -->
+  <section class="doc-section" id="troubleshooting">
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <div>
+        <h3>Common Issues &amp; Troubleshooting</h3>
+        <p>Quick fixes if MPI or the web app shows an error.</p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h4>"MPI not found" pill</h4>
+        <p class="muted"><code>runner.py</code> searches <code>PATH</code> and <code>&lt;sys.prefix&gt;\Library\bin\mpiexec.exe</code>. If missing, run:</p>
+        <div class="codebox">
+          <button class="copy-btn" type="button">Copy</button>
+          <pre><code>pip install impi-rt</code></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>"Image not found on the server"</h4>
+        <p class="muted">If <code>web_data/</code> is cleared while the tab stays open, the Lab automatically re-uploads your last image once via <code>restoreImage()</code>. Refresh if needed.</p>
+      </div>
+
+      <div class="card">
+        <h4>Slow with 8 processes</h4>
+        <p class="muted">Process launch overhead, memory bandwidth, and oversubscription above physical CPU cores reduce speedup. Try <b>Original</b> size and <b>Blur / Edge</b>.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="page-pager">
+    <a class="pager-card" href="{{ url_for('index') }}">
+      <small>&larr; Back</small>
+      <b>Open the Lab</b>
+    </a>
+    <a class="pager-card right" href="{{ url_for('how_it_works') }}">
+      <small>Next page &rarr;</small>
+      <b>How It Works (MPI4Py)</b>
+    </a>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='guide.js') }}"></script>
+{% endblock %}

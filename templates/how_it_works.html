@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}How It Works · Parallel Image Processing{% endblock %}
+
+{% block content %}
+<main class="docs">
+  <section class="hero">
+    <span class="eyebrow">Page 2 of 2 · Parallel Architecture</span>
+    <h2>How MPI4Py Splits, Processes &amp; Rebuilds an Image</h2>
+    <p>
+      Instead of running one process over every row of pixels, <code>parallel.py</code> uses 1D horizontal row
+      decomposition
+      across <code>P</code> MPI ranks with exact remainder handling, halo-row exchange for 3&times;3 neighborhood
+      filters,
+      and synchronized barrier timing for every phase.
+    </p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#simulator">Try the Row &amp; Halo Simulator</a>
+      <a class="btn ghost" href="{{ url_for('index') }}">Try It in the Lab &rarr;</a>
+    </div>
+  </section>
+
+  <nav class="toc" aria-label="On this page">
+    <a href="#pipeline">1. MPI Pipeline</a>
+    <a href="#simulator">2. Interactive Row &amp; Halo Simulator</a>
+    <a href="#halo-exchange">3. Why Halo Rows Matter</a>
+    <a href="#timing">4. Phase Timing &amp; Barriers</a>
+    <a href="#seq-vs-par">5. Sequential vs. Parallel</a>
+  </nav>
+
+  <!-- 1. Pipeline -->
+  <section class="doc-section" id="pipeline">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <div>
+        <h3>The 5-Stage MPI Pipeline</h3>
+        <p>Rank <code>0</code> owns file I/O; all ranks cooperate on the pixel array through collective and
+          point-to-point MPI calls.</p>
+      </div>
+    </div>
+
+    <div class="pipeline">
+      <div class="pipe-step c-muted">
+        <span class="pipe-tag">Setup</span>
+        <h4>Load &amp; Bcast</h4>
+        <p>Rank <code>0</code> reads the RGB image as a contiguous <code>uint8</code> NumPy array and calls
+          <code>comm.Bcast(shape, root=0)</code> so every worker knows <code>(rows, cols)</code>.
+        </p>
+        <code>MPI.Bcast</code>
+      </div>
+      <div class="pipe-arrow">&rarr;</div>
+
+      <div class="pipe-step c-scatter">
+        <span class="pipe-tag">t0 &rarr; t1</span>
+        <h4>Scatterv</h4>
+        <p>Rows are divided evenly using <code>divmod(rows, size)</code>. Variable-sized chunks are scattered from rank
+          <code>0</code> to every process.
+        </p>
+        <code>MPI.Scatterv</code>
+      </div>
+      <div class="pipe-arrow">&rarr;</div>
+
+      <div class="pipe-step c-halo">
+        <span class="pipe-tag">t1 &rarr; t2</span>
+        <h4>Halo Exchange</h4>
+        <p>Only for <code>blur</code>, <code>sharpen</code>, and <code>edge</code>: neighboring ranks swap 1 boundary
+          row using deadlock-free <code>Sendrecv</code>.</p>
+        <code>MPI.Sendrecv</code>
+      </div>
+      <div class="pipe-arrow">&rarr;</div>
+
+      <div class="pipe-step c-compute">
+        <span class="pipe-tag">t2 &rarr; t3</span>
+        <h4>Local Compute</h4>
+        <p>Every rank independently runs <code>apply_filter()</code> on its own slice (plus halo rows if needed) in
+          parallel across CPU cores.</p>
+        <code>filters.py</code>
+      </div>
+      <div class="pipe-arrow">&rarr;</div>
+
+      <div class="pipe-step c-gather">
+        <span class="pipe-tag">t3 &rarr; t4</span>
+        <h4>Gatherv</h4>
+        <p>Processed strips (1 channel for grayscale/edge, 3 for RGB filters) are gathered back into the full output
+          image on rank <code>0</code>.</p>
+        <code>MPI.Gatherv</code>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top: 16px;">
+      <b>Why <code>Scatterv</code> / <code>Gatherv</code> instead of <code>Scatter</code> / <code>Gather</code>?</b>
+      Image heights are rarely exact multiples of the process count (for example, <code>1067</code> rows split across
+      <code>4</code> ranks).
+      The <code>v</code> (vector) variants accept <code>counts</code> and <code>displacements</code> arrays so the first
+      <code>rows % size</code> ranks simply receive 1 extra row &mdash; no cropping or padding wasted.
+    </div>
+  </section>
+
+  <!-- 2. Simulator -->
+  <section class="doc-section" id="simulator">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <div>
+        <h3>Interactive Row-Split &amp; Halo Simulator</h3>
+        <p>See the exact math from <code>split_rows(rows, size)</code>, <code>in_counts</code>, <code>in_displs</code>,
+          and ghost-row exchange in <code>parallel.py</code>.</p>
+      </div>
+    </div>
+
+    <div class="card sim-card">
+      <div class="sim-controls">
+        <label class="field">
+          <span>Image Height (rows): <b id="simRowsVal">1003</b></span>
+          <input type="range" id="simRows" min="16" max="2400" value="1003">
+        </label>
+
+        <label class="field">
+          <span>Image Width (cols)</span>
+          <input type="number" id="simCols" min="16" max="8000" value="1600">
+        </label>
+
+        <label class="field">
+          <span>Processes (<code>P</code>)</span>
+          <div class="seg" id="simProcs">
+            <button type="button" data-v="1">1</button>
+            <button type="button" data-v="2">2</button>
+            <button type="button" data-v="4" class="on">4</button>
+            <button type="button" data-v="8">8</button>
+          </div>
+        </label>
+
+        <label class="field toggle-field">
+          <span>Filter Type</span>
+          <button type="button" class="toggle-btn on" id="simHaloBtn" aria-pressed="true">
+            <i class="dot"></i><span>Halo Filter (blur / sharpen / edge)</span>
+          </button>
+        </label>
+      </div>
+
+      <div class="sim-summary" id="simSummary"></div>
+      <div class="sim-strips" id="simStrips"></div>
+    </div>
+  </section>
+
+
+
+  <!-- 5. Seq vs Par -->
+  <section class="doc-section" id="seq-vs-par">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <div>
+        <h3>Sequential vs. Parallel Execution</h3>
+        <p>Key differences between <code>sequential.py</code> and <code>parallel.py</code>, and why their outputs stay
+          bit-identical.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Aspect</th>
+              <th><code>sequential.py</code></th>
+              <th><code>parallel.py</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Processes</td>
+              <td>1 Python process</td>
+              <td><code>P</code> MPI ranks launched via <code>mpiexec -n P</code></td>
+            </tr>
+            <tr>
+              <td>Edge padding</td>
+              <td><code>add_edge_halo(rgb)</code> (top &amp; bottom row copied once)</td>
+              <td>Halo exchange between ranks; top/bottom clamped at edges</td>
+            </tr>
+            <tr>
+              <td>Filter math</td>
+              <td colspan="2">Both call the exact same <code>filters.apply_filter()</code> function</td>
+            </tr>
+            <tr>
+              <td>Timer</td>
+              <td><code>time.perf_counter()</code></td>
+              <td><code>MPI.Wtime()</code> separated by <code>comm.Barrier()</code></td>
+            </tr>
+            <tr>
+              <td>Communication cost</td>
+              <td>None (0 bytes transferred)</td>
+              <td><code>Scatterv</code> + optional <code>Sendrecv</code> + <code>Gatherv</code></td>
+            </tr>
+            <tr>
+              <td>Correctness check</td>
+              <td colspan="2">Verified with <code>np.array_equal(seq, par)</code> in both <code>app.py</code> and
+                <code>benchmark.py</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="page-pager">
+    <a class="pager-card" href="{{ url_for('guide') }}">
+      <small>&larr; Previous page</small>
+      <b>Guide (Web &amp; CLI)</b>
+    </a>
+    <a class="pager-card right" href="{{ url_for('index') }}">
+      <small>Try it live &rarr;</small>
+      <b>Open the Lab</b>
+    </a>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='guide.js') }}"></script>
+{% endblock %}

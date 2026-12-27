@@ -1,28 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Parallel Image Processing · MPI4Py</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
-      </div>
-      <div>
-        <h1>Parallel Image Processing</h1>
-        <p>Python · MPI4Py · Scatterv / Gatherv</p>
-      </div>
-    </div>
-    <div class="pills">
-      <span class="pill"><i class="dot"></i><span id="cores">– cores</span></span>
-      <span class="pill" id="mpiPill"><i class="dot"></i>MPI</span>
-    </div>
-  </header>
+{% extends "base.html" %}
+{% block title %}Parallel Image Processing · MPI4Py{% endblock %}
 
+{% block content %}
   <main class="layout">
     <aside class="panel">
       <section class="block">
@@ -119,7 +98,8 @@
       </div>
     </section>
   </main>
+{% endblock %}
 
+{% block scripts %}
   <script src="{{ url_for('static', filename='app.js') }}"></script>
-</body>
-</html>
+{% endblock %}
