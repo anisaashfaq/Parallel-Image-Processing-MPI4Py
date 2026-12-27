@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parallel Image Processing · MPI4Py</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+      </div>
+      <div>
+        <h1>Parallel Image Processing</h1>
+        <p>Python · MPI4Py · Scatterv / Gatherv</p>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill"><i class="dot"></i><span id="cores">– cores</span></span>
+      <span class="pill" id="mpiPill"><i class="dot"></i>MPI</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="block">
+        <h3>Image</h3>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/*" hidden>
+          <img id="thumb" alt="">
+          <div class="drop-text">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            <span>Drop an image or <b>browse</b></span>
+          </div>
+        </label>
+        <div class="meta"><span id="imgMeta">No image</span><button class="link" id="sampleBtn">Use sample</button></div>
+      </section>
+
+      <section class="block">
+        <h3>Working size</h3>
+        <div class="seg" id="sizeSeg">
+          <button data-v="small">Small<small>800 px</small></button>
+          <button data-v="medium" class="on">Medium<small>1600 px</small></button>
+          <button data-v="large">Original<small>full</small></button>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>Filter</h3>
+        <div class="filters" id="filterGrid"></div>
+        <div class="slider" id="amountBox" hidden>
+          <div class="slider-head"><span>Brightness</span><b id="amountVal">+50</b></div>
+          <input type="range" id="amount" min="-100" max="100" value="50">
+        </div>
+      </section>
+
+      <section class="block">
+        <h3>Processes</h3>
+        <div class="seg" id="procSeg">
+          <button data-v="1">1</button><button data-v="2">2</button>
+          <button data-v="4" class="on">4</button><button data-v="8">8</button>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="btn primary" id="runBtn">
+          <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Run
+        </button>
+        <button class="btn ghost" id="benchBtn">Benchmark 1 · 2 · 4 · 8</button>
+      </div>
+
+      <ul class="steps" id="steps"></ul>
+    </aside>
+
+    <section class="content">
+      <div class="stats">
+        <div class="stat"><span>Sequential</span><b id="sSeq">–</b><small>1 process</small></div>
+        <div class="stat"><span>Parallel</span><b id="sPar">–</b><small id="sParSub">–</small></div>
+        <div class="stat accent"><span>Speedup</span><b id="sSpeed">–</b><small>T<sub>seq</sub> / T<sub>par</sub></small></div>
+        <div class="stat"><span>Efficiency</span><b id="sEff">–</b><small>speedup / processes</small></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Before / After</h2>
+          <span class="badge" id="checkBadge" hidden></span>
+        </div>
+        <div class="viewer" id="viewer">
+          <div class="empty">Run a filter to see the result</div>
+          <img id="imgAfter" alt="">
+          <div class="before-wrap" id="beforeWrap"><img id="imgBefore" alt=""></div>
+          <div class="divider" id="divider"><span></span></div>
+          <em class="tag left">Before</em><em class="tag right">After</em>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <div class="card-head"><h2>Row split</h2><small id="splitInfo"></small></div>
+          <div class="split" id="split"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Time breakdown</h2><small id="bdTotal"></small></div>
+          <div class="bar" id="bdBar"></div>
+          <div class="legend" id="bdLegend"></div>
+        </div>
+      </div>
+
+      <div class="card" id="benchCard" hidden>
+        <div class="card-head"><h2>Benchmark</h2><small id="benchInfo"></small></div>
+        <div class="charts">
+          <div><h4>Execution time (s)</h4><div id="chartTime"></div></div>
+          <div><h4>Speedup</h4><div id="chartSpeed"></div></div>
+          <div><h4>Efficiency (%)</h4><div id="chartEff"></div></div>
+        </div>
+        <table class="table" id="benchTable"></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
